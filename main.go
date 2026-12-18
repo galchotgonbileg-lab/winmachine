@@ -18,6 +18,9 @@ var assets embed.FS
 //go:embed build/windows/icon.ico
 var trayIcon []byte
 
+//go:embed DISCLAIMER.md
+var disclaimerText []byte
+
 var (
 	kernel32     = syscall.NewLazyDLL("kernel32.dll")
 	createMutexW = kernel32.NewProc("CreateMutexW")
@@ -27,7 +30,7 @@ const ERROR_ALREADY_EXISTS = 183
 
 // ensureSingleInstance creates a named mutex to prevent multiple instances
 func ensureSingleInstance() (syscall.Handle, bool) {
-	name, _ := syscall.UTF16PtrFromString("Global\\WinMachineBackupApp")
+	name, _ := syscall.UTF16PtrFromString("Global\\нөөшлөхBackupApp")
 	handle, _, err := createMutexW.Call(0, 1, uintptr(unsafe.Pointer(name)))
 	if handle == 0 {
 		return 0, false
@@ -52,7 +55,7 @@ func main() {
 	app.trayIcon = trayIcon
 
 	err := wails.Run(&options.App{
-		Title:     "WinMachine",
+		Title:     "нөөшлөх",
 		Width:     1100,
 		Height:    700,
 		MinWidth:  800,

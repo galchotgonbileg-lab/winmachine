@@ -7,7 +7,7 @@ import (
 )
 
 const registryKey = `Software\Microsoft\Windows\CurrentVersion\Run`
-const registryValueName = "WinMachine"
+const registryValueName = "нөөшлөх"
 
 func SetAutoStart(enabled bool) error {
 	k, err := registry.OpenKey(registry.CURRENT_USER, registryKey, registry.SET_VALUE|registry.QUERY_VALUE)

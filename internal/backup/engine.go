@@ -58,6 +58,15 @@ func (e *Engine) Cancel() {
 	}
 }
 
+// IsMappedDrive reports whether the configured SMB target drive is mapped for
+// the specified Windows user.
+func (e *Engine) IsMappedDrive(username string) bool {
+	if e.cfg.TargetType != "smb" || e.cfg.SMBTarget.Drive == "" {
+		return false
+	}
+	return smb.IsMappedDriveForUser(e.cfg.SMBTarget.Drive, username)
+}
+
 func (e *Engine) Run() error {
 	e.mu.Lock()
 	if e.status.Running {

@@ -10,6 +10,10 @@ export function CancelBackup() {
   return window['go']['main']['App']['CancelBackup']();
 }
 
+export function CheckMappedDrive(arg1) {
+  return window['go']['main']['App']['CheckMappedDrive'](arg1);
+}
+
 export function DeclineDisclaimer() {
   return window['go']['main']['App']['DeclineDisclaimer']();
 }

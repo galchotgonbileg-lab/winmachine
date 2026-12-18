@@ -7,6 +7,8 @@ export function AcceptDisclaimer():Promise<void>;
 
 export function CancelBackup():Promise<string>;
 
+export function CheckMappedDrive(arg1:string):Promise<boolean>;
+
 export function DeclineDisclaimer():Promise<void>;
 
 export function GetAvailableDrives():Promise<Array<string>>;

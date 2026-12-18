@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import './App.css';
 import Dashboard from './pages/Dashboard';
+import Connection from './pages/Connection';
 import Settings from './pages/Settings';
 import TimeBrowser from './pages/TimeBrowser';
 import DisclaimerModal from './components/DisclaimerModal';
 import { IsDisclaimerAccepted } from '../wailsjs/go/main/App';
 
-type Page = 'dashboard' | 'timebrowser' | 'settings';
+type Page = 'dashboard' | 'timebrowser' | 'connection' | 'settings';
 
 function App() {
   const [page, setPage] = useState<Page>('dashboard');
@@ -31,7 +32,7 @@ function App() {
       <nav className="sidebar">
         <div className="sidebar-brand">
           <div className="brand-icon">⏱</div>
-          <span className="brand-name">WinMachine</span>
+          <span className="brand-name">нөөшлөх</span>
         </div>
         <div className="nav-items">
           <button
@@ -49,10 +50,17 @@ function App() {
             Time Browser
           </button>
           <button
+            className={`nav-item ${page === 'connection' ? 'active' : ''}`}
+            onClick={() => setPage('connection')}
+          >
+            <span className="nav-icon">1</span>
+            Холболт
+          </button>
+          <button
             className={`nav-item ${page === 'settings' ? 'active' : ''}`}
             onClick={() => setPage('settings')}
           >
-            <span className="nav-icon">⚙️</span>
+            <span className="nav-icon">2</span>
             Settings
           </button>
         </div>
@@ -63,6 +71,7 @@ function App() {
       <main className="content">
         {page === 'dashboard' && <Dashboard />}
         {page === 'timebrowser' && <TimeBrowser />}
+        {page === 'connection' && <Connection />}
         {page === 'settings' && <Settings />}
       </main>
     </div>

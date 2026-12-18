@@ -2,12 +2,14 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -30,6 +32,7 @@ type App struct {
 	quitting             bool
 	trayIcon             []byte
 	mountedSnapshotDrive string // subst drive letter, e.g. "X:"
+	snapshotMu           sync.Mutex
 }
 
 func NewApp() *App {
@@ -102,7 +105,9 @@ func (a *App) startup(ctx context.Context) {
 
 func (a *App) shutdown(ctx context.Context) {
 	a.scheduler.Stop()
-	a.unmountSnapshotDrive()
+	if err := a.unmountSnapshotDrive(); err != nil {
+		log.Printf("warning: unmount snapshot: %v", err)
+	}
 	a.smbMgr.Disconnect()
 }
 
@@ -121,7 +126,37 @@ func (a *App) GetConfig() *config.Config {
 }
 
 func (a *App) SaveConfig(sourceDirs []string, targetDir, targetType, scheduleInterval string, smbTarget config.SMBShareConfig, retention config.RetentionPolicy, autoStart bool, excludePatterns []string) error {
-	err := a.cfg.Update(func(c *config.Config) {
+	oldAutoStart, err := config.IsAutoStartEnabled()
+	if err != nil {
+		return fmt.Errorf("check auto-start: %w", err)
+	}
+	if err := config.SetAutoStart(autoStart); err != nil {
+		return fmt.Errorf("set auto-start: %w", err)
+	}
+
+	type configSnapshot struct {
+		sourceDirs       []string
+		targetDir        string
+		targetType       string
+		smbTarget        config.SMBShareConfig
+		scheduleInterval string
+		retention        config.RetentionPolicy
+		autoStart        bool
+		excludePatterns  []string
+	}
+	var previous configSnapshot
+
+	err = a.cfg.Update(func(c *config.Config) {
+		previous = configSnapshot{
+			sourceDirs:       append([]string(nil), c.SourceDirs...),
+			targetDir:        c.TargetDir,
+			targetType:       c.TargetType,
+			smbTarget:        c.SMBTarget,
+			scheduleInterval: c.ScheduleInterval,
+			retention:        c.Retention,
+			autoStart:        c.AutoStart,
+			excludePatterns:  append([]string(nil), c.ExcludePatterns...),
+		}
 		c.SourceDirs = sourceDirs
 		c.TargetDir = targetDir
 		c.TargetType = targetType
@@ -132,10 +167,32 @@ func (a *App) SaveConfig(sourceDirs []string, targetDir, targetType, scheduleInt
 		c.ExcludePatterns = excludePatterns
 	})
 	if err != nil {
-		return err
+		restoreConfigErr := a.cfg.Update(func(c *config.Config) {
+			c.SourceDirs = previous.sourceDirs
+			c.TargetDir = previous.targetDir
+			c.TargetType = previous.targetType
+			c.SMBTarget = previous.smbTarget
+			c.ScheduleInterval = previous.scheduleInterval
+			c.Retention = previous.retention
+			c.AutoStart = previous.autoStart
+			c.ExcludePatterns = previous.excludePatterns
+		})
+		restoreAutoStartErr := config.SetAutoStart(oldAutoStart)
+		return errors.Join(
+			fmt.Errorf("save config: %w", err),
+			wrapError("restore config", restoreConfigErr),
+			wrapError("restore auto-start", restoreAutoStartErr),
+		)
 	}
 
-	return config.SetAutoStart(autoStart)
+	return nil
+}
+
+func wrapError(operation string, err error) error {
+	if err == nil {
+		return nil
+	}
+	return fmt.Errorf("%s: %w", operation, err)
 }
 
 func (a *App) TestSMBConnection(smbCfg config.SMBShareConfig) error {
@@ -165,8 +222,7 @@ func (a *App) smbShareConfig() *smbpkg.ShareConfig {
 	}
 }
 
-// effectiveTargetDir resolves the actual target directory,
-// mounting SMB if needed. Returns the dir and a cleanup func.
+// effectiveTargetDir returns the configured target directory.
 func (a *App) effectiveTargetDir() string {
 	if a.cfg.TargetType == "smb" {
 		drive := a.cfg.SMBTarget.Drive
@@ -232,6 +288,12 @@ func (a *App) GetBackupStatus() backup.BackupStatus {
 	return a.engine.Status()
 }
 
+// CheckMappedDrive reports whether the configured SMB target drive is mapped
+// for the specified Windows user.
+func (a *App) CheckMappedDrive(username string) bool {
+	return a.engine.IsMappedDrive(username)
+}
+
 func (a *App) GetNextBackup() string {
 	if a.scheduler == nil {
 		return ""
@@ -294,8 +356,14 @@ func (a *App) PurgeSourceDirBackups(dir string) error {
 	for _, snap := range snapshots {
 		snapPath := backup.SnapshotPath(targetDir, snap.ID)
 		dirInSnap := filepath.Join(snapPath, baseName)
-		if _, err := os.Stat(dirInSnap); err == nil {
-			_ = os.RemoveAll(dirInSnap)
+		if _, err := os.Stat(dirInSnap); err != nil {
+			if os.IsNotExist(err) {
+				continue
+			}
+			return fmt.Errorf("inspect backup directory %s: %w", dirInSnap, err)
+		}
+		if err := os.RemoveAll(dirInSnap); err != nil {
+			return fmt.Errorf("remove backup directory %s: %w", dirInSnap, err)
 		}
 	}
 	return nil
@@ -310,8 +378,13 @@ func (a *App) GetMachineID() string {
 // Returns the drive letter (e.g. "X:"). Automatically unmounts any previously
 // mounted snapshot first.
 func (a *App) MountSnapshot(snapshotID string) (string, error) {
+	a.snapshotMu.Lock()
+	defer a.snapshotMu.Unlock()
+
 	// Unmount previous if any
-	a.unmountSnapshotDrive()
+	if err := a.unmountSnapshotDriveLocked(); err != nil {
+		return "", fmt.Errorf("unmount previous snapshot: %w", err)
+	}
 
 	targetDir := a.effectiveTargetDir()
 	if targetDir == "" {
@@ -333,7 +406,11 @@ func (a *App) MountSnapshot(snapshotID string) (string, error) {
 	drive := ""
 	for c := byte('Z'); c >= 'D'; c-- {
 		d := string(c) + ":"
-		if !isDriveInUse(d) {
+		inUse, err := isDriveInUse(d)
+		if err != nil {
+			return "", fmt.Errorf("check drive %s: %w", d, err)
+		}
+		if !inUse {
 			drive = d
 			break
 		}
@@ -354,33 +431,56 @@ func (a *App) MountSnapshot(snapshotID string) (string, error) {
 
 // UnmountSnapshot removes the subst mapping for the currently mounted snapshot.
 func (a *App) UnmountSnapshot() error {
-	a.unmountSnapshotDrive()
-	return nil
+	a.snapshotMu.Lock()
+	defer a.snapshotMu.Unlock()
+	return a.unmountSnapshotDriveLocked()
 }
 
 // GetMountedSnapshot returns the currently mounted snapshot drive letter, or "" if none.
 func (a *App) GetMountedSnapshot() string {
+	a.snapshotMu.Lock()
+	defer a.snapshotMu.Unlock()
 	return a.mountedSnapshotDrive
 }
 
-func (a *App) unmountSnapshotDrive() {
+func (a *App) unmountSnapshotDrive() error {
+	a.snapshotMu.Lock()
+	defer a.snapshotMu.Unlock()
+	return a.unmountSnapshotDriveLocked()
+}
+
+func (a *App) unmountSnapshotDriveLocked() error {
 	if a.mountedSnapshotDrive == "" {
-		return
+		return nil
 	}
 	cmd := exec.Command("subst", a.mountedSnapshotDrive, "/d")
 	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
-	_ = cmd.Run()
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("subst failed: %s", strings.TrimSpace(string(output)))
+	}
 	a.mountedSnapshotDrive = ""
+	return nil
 }
 
-func isDriveInUse(drive string) bool {
+func isDriveInUse(drive string) (bool, error) {
 	_, err := os.Stat(drive + `\`)
-	return err == nil
+	if err == nil {
+		return true, nil
+	}
+	if os.IsNotExist(err) {
+		return false, nil
+	}
+	return false, err
 }
 
-// GetDisclaimerText reads DISCLAIMER.md from the directory containing the executable.
-// Falls back to the project root when running under wails dev.
+// GetDisclaimerText returns the embedded disclaimer, with a filesystem fallback
+// for development and externally provided copies.
 func (a *App) GetDisclaimerText() string {
+	if len(disclaimerText) > 0 {
+		return string(disclaimerText)
+	}
+
 	candidates := []string{}
 
 	// 1. next to the running executable (production)
@@ -397,7 +497,7 @@ func (a *App) GetDisclaimerText() string {
 			return string(data)
 		}
 	}
-	return "Disclaimer text not found. Please locate DISCLAIMER.md next to the application executable."
+	return "Disclaimer text not found."
 }
 
 // IsDisclaimerAccepted returns whether the user has accepted the disclaimer.
@@ -407,8 +507,22 @@ func (a *App) IsDisclaimerAccepted() bool {
 
 // AcceptDisclaimer marks the disclaimer as accepted and persists it to config.
 func (a *App) AcceptDisclaimer() error {
-	a.cfg.DisclaimerAccepted = true
-	return a.cfg.Save()
+	var previous bool
+	err := a.cfg.Update(func(c *config.Config) {
+		previous = c.DisclaimerAccepted
+		c.DisclaimerAccepted = true
+	})
+	if err == nil {
+		return nil
+	}
+
+	restoreErr := a.cfg.Update(func(c *config.Config) {
+		c.DisclaimerAccepted = previous
+	})
+	return errors.Join(
+		fmt.Errorf("save disclaimer acceptance: %w", err),
+		wrapError("restore disclaimer acceptance", restoreErr),
+	)
 }
 
 // DeclineDisclaimer quits the application completely (tray included).

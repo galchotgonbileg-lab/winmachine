@@ -132,6 +132,50 @@ func getMappedUNC(drive string) string {
 	return syscall.UTF16ToString(buf)
 }
 
+func getMappedUser(drive string) string {
+	mpr := syscall.NewLazyDLL("mpr.dll")
+	wNetGetUser := mpr.NewProc("WNetGetUserW")
+
+	driveName, _ := syscall.UTF16PtrFromString(drive)
+	buf := make([]uint16, 260)
+	bufLen := uint32(len(buf))
+
+	ret, _, _ := wNetGetUser.Call(
+		uintptr(unsafe.Pointer(driveName)),
+		uintptr(unsafe.Pointer(&buf[0])),
+		uintptr(unsafe.Pointer(&bufLen)),
+	)
+	if ret != 0 {
+		return ""
+	}
+	return syscall.UTF16ToString(buf)
+}
+
+// IsMappedDrive reports whether a Windows drive letter has a network mapping.
+func IsMappedDrive(drive string) bool {
+	return getMappedUNC(drive) != ""
+}
+
+// IsMappedDriveForUser reports whether a drive is mapped and belongs to the
+// specified Windows user. An empty username only checks whether it is mapped.
+func IsMappedDriveForUser(drive, username string) bool {
+	if !IsMappedDrive(drive) {
+		return false
+	}
+	if username == "" {
+		return true
+	}
+
+	mappedUser := getMappedUser(drive)
+	if strings.EqualFold(mappedUser, username) {
+		return true
+	}
+	if slash := strings.LastIndex(mappedUser, `\`); slash >= 0 {
+		return strings.EqualFold(mappedUser[slash+1:], username)
+	}
+	return false
+}
+
 func mountWithArgs(drive, unc, user, password string) error {
 	args := []string{"use", drive, unc}
 

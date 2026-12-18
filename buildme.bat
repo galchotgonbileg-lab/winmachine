@@ -1,8 +1,8 @@
 @echo off
 setlocal enabledelayedexpansion
-title WinMachine Build
+title нөөшлөх Build
 echo ============================================
-echo   WinMachine Build Script
+echo   нөөшлөх Build Script
 echo ============================================
 echo.
 
@@ -91,7 +91,7 @@ echo [OK] Go modules ready
 
 :: ---- Build ----
 echo.
-echo [....] Building WinMachine...
+echo [....] Building нөөшлөх...
 echo.
 wails build
 if %errorlevel% neq 0 (
@@ -104,7 +104,7 @@ if %errorlevel% neq 0 (
 echo.
 echo ============================================
 echo   Build successful!
-echo   Output: build\bin\WinMachine.exe
+echo   Output: build\bin\нөөшлөх.exe
 echo ============================================
 echo.
 pause

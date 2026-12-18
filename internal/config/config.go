@@ -8,8 +8,10 @@ import (
 )
 
 const (
-	appName    = "WinMachine"
-	configFile = "config.json"
+	appName        = "нөөшлөх"
+	configFile     = "config.json"
+	legacyAppName1 = "Gedregav"
+	legacyAppName2 = "WinMachine"
 )
 
 type RetentionPolicy struct {
@@ -73,7 +75,32 @@ func configDir() (string, error) {
 		appData = filepath.Join(home, "AppData", "Roaming")
 	}
 	dir := filepath.Join(appData, appName)
-	return dir, os.MkdirAll(dir, 0755)
+	if err := os.MkdirAll(dir, 0755); err != nil {
+		return "", err
+	}
+
+	configPath := filepath.Join(dir, configFile)
+	if _, err := os.Stat(configPath); err == nil {
+		return dir, nil
+	} else if !os.IsNotExist(err) {
+		return "", err
+	}
+
+	for _, legacyName := range []string{legacyAppName1, legacyAppName2} {
+		legacyPath := filepath.Join(appData, legacyName, configFile)
+		data, err := os.ReadFile(legacyPath)
+		if os.IsNotExist(err) {
+			continue
+		}
+		if err != nil {
+			return "", err
+		}
+		if err := os.WriteFile(configPath, data, 0644); err != nil {
+			return "", err
+		}
+		break
+	}
+	return dir, nil
 }
 
 func Load() (*Config, error) {

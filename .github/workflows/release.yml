@@ -38,13 +38,13 @@ jobs:
       - name: Create Release
         uses: softprops/action-gh-release@v2
         with:
-          name: WinMachine ${{ github.ref_name }}
+          name: нөөшлөх ${{ github.ref_name }}
           body: |
-            ## WinMachine ${{ github.ref_name }}
+            ## нөөшлөх ${{ github.ref_name }}
 
             ### Download
-            Download `WinMachine.exe` below — no installer needed, just run it.
+            Download `нөөшлөх.exe` below — no installer needed, just run it.
           generate_release_notes: true
-          files: build/bin/WinMachine.exe
+          files: build/bin/нөөшлөх.exe
           draft: false
           prerelease: false

@@ -1,6 +1,6 @@
 <div align="center">
 
-# WinMachine
+# нөөшлөх
 
 **Windows Time Machine — open-source backup utility with NTFS hard-link snapshots, 3D time browser UI, SMB support, and system tray integration.**
 
@@ -18,7 +18,7 @@ Built with [Go](https://go.dev/) + [Wails](https://wails.io/) + [React](https://
 
 ---
 
-![WinMachine Screenshot](assets/screenshot1v011.png)
+![нөөшлөх Screenshot](assets/screenshot1v011.png)
 
 ## Features
 
@@ -46,7 +46,7 @@ Built with [Go](https://go.dev/) + [Wails](https://wails.io/) + [React](https://
 
 ## Installation
 
-Download the latest `WinMachine.exe` from the [Releases](https://github.com/KallosLaszlo/winmachine/releases) page and run it — no installer or dependencies required. It's a single portable executable.
+Download the latest `нөөшлөх.exe` from the [Releases](https://github.com/KallosLaszlo/winmachine/releases) page and run it — no installer or dependencies required. It's a single portable executable.
 
 > **Note:** Requires Windows 10/11 with an NTFS-formatted backup target drive.
 
@@ -62,11 +62,11 @@ Download the latest `WinMachine.exe` from the [Releases](https://github.com/Kall
 
 ```bat
 git clone https://github.com/KallosLaszlo/winmachine.git
-cd WinMachine
+cd нөөшлөх
 buildme.bat
 ```
 
-The script checks for Go, Node.js and Wails CLI, installs missing dependencies, and builds `build\bin\WinMachine.exe`.
+The script checks for Go, Node.js and Wails CLI, installs missing dependencies, and builds `build\bin\нөөшлөх.exe`.
 
 ## Development
 
@@ -79,7 +79,7 @@ Runs a live-reload dev server with hot module replacement for the frontend.
 ## Project Structure
 
 ```
-WinMachine/
+нөөшлөх/
 ├── main.go                    # Entry point, embeds frontend + icon
 ├── app.go                     # Wails bindings (all frontend-exposed methods)
 ├── internal/
@@ -119,7 +119,7 @@ WinMachine/
 
 ## Configuration
 
-Config is stored at `%APPDATA%\WinMachine\config.json`:
+Config is stored at `%APPDATA%\нөөшлөх\config.json`:
 
 | Setting | Description |
 |---------|------------|

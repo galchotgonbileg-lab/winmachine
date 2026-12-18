@@ -48,8 +48,8 @@ func onReady(cb Callbacks) {
 	if iconData != nil {
 		systray.SetIcon(iconData)
 	}
-	systray.SetTitle("WinMachine")
-	systray.SetTooltip("WinMachine — Time Machine for Windows")
+	systray.SetTitle("нөөшлөх")
+	systray.SetTooltip("нөөшлөх — Time Machine for Windows")
 
 	// Double-click tray icon to open window
 	systray.SetOnDClick(func(menu systray.IMenu) {
@@ -63,16 +63,16 @@ func onReady(cb Callbacks) {
 		menu.ShowMenu()
 	})
 
-	mOpen := systray.AddMenuItem("Open WinMachine", "Open the main window")
+	mOpen := systray.AddMenuItem("Open нөөшлөх", "Open the main window")
 	systray.AddSeparator()
 	mBackup := systray.AddMenuItem("Back Up Now", "Start a backup immediately")
 	mPause := systray.AddMenuItem("Pause Backups", "Pause automatic backups")
 	systray.AddSeparator()
-	mAbout := systray.AddMenuItem("About", "About WinMachine")
+	mAbout := systray.AddMenuItem("About", "About нөөшлөх")
 	mWebsite := mAbout.AddSubMenuItem("Website — kallos.dev", "Open kallos.dev")
 	mGitHub := mAbout.AddSubMenuItem("GitHub", "Open project on GitHub")
 	mKofi := mAbout.AddSubMenuItem("Support (Ko-fi)", "Support on Ko-fi")
-	mQuit := systray.AddMenuItem("Quit", "Quit WinMachine")
+	mQuit := systray.AddMenuItem("Quit", "Quit нөөшлөх")
 
 	mOpen.Click(func() {
 		if cb.OnOpenWindow != nil {
